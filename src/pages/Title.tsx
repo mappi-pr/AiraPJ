@@ -14,6 +14,8 @@ const Title: React.FC = () => {
   const { playClick, playSuccess } = useSound();
   const { t } = useTranslation();
   const [showUserMenu, setShowUserMenu] = React.useState(false);
+  const [showPasswordLogin, setShowPasswordLogin] = React.useState(false);
+  const [adminPassword, setAdminPassword] = React.useState('');
 
   // スタートボタン押下時
   const handleStart = (e: React.FormEvent) => {
@@ -38,6 +40,20 @@ const Title: React.FC = () => {
   const handleGoogleError = () => {
     console.error('Google Login Failed');
     alert('Googleログインに失敗しました');
+  };
+
+  // 管理者パスワードでログイン（パスワードをそのままトークンとして検証する）
+  const handlePasswordLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminPassword) return;
+    try {
+      await login(adminPassword);
+      setAdminPassword('');
+      setShowPasswordLogin(false);
+    } catch (error) {
+      console.error('Login error:', error);
+      alert('ログインに失敗しました');
+    }
   };
 
   return (
@@ -125,14 +141,90 @@ const Title: React.FC = () => {
               )}
             </div>
           ) : (
-            <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={handleGoogleError}
-              useOneTap
-              type="icon"
-              shape="circle"
-              size="large"
-            />
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <GoogleLogin
+                  onSuccess={handleGoogleSuccess}
+                  onError={handleGoogleError}
+                  useOneTap
+                  type="icon"
+                  shape="circle"
+                  size="large"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPasswordLogin(!showPasswordLogin)}
+                  title="管理者パスワードでログイン"
+                  aria-label="管理者パスワードでログイン"
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: '50%',
+                    border: '2px solid #fff',
+                    background: '#fff',
+                    cursor: 'pointer',
+                    fontSize: 18,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+                    padding: 0
+                  }}
+                >
+                  🔑
+                </button>
+              </div>
+              {showPasswordLogin && (
+                <form
+                  onSubmit={handlePasswordLogin}
+                  style={{
+                    marginTop: 8,
+                    background: 'rgba(255, 255, 255, 0.95)',
+                    border: '1px solid #ccc',
+                    borderRadius: 8,
+                    padding: 12,
+                    boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
+                    fontSize: '0.9em'
+                  }}
+                >
+                  <label htmlFor="admin-password" style={{ display: 'block', marginBottom: 6, fontWeight: 'bold' }}>
+                    管理者パスワード
+                  </label>
+                  <input
+                    id="admin-password"
+                    type="password"
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                    autoComplete="current-password"
+                    autoFocus
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      padding: '6px 8px',
+                      marginBottom: 8,
+                      border: '1px solid #ccc',
+                      borderRadius: 4
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!adminPassword}
+                    style={{
+                      width: '100%',
+                      padding: '6px 0',
+                      border: 'none',
+                      borderRadius: 4,
+                      background: '#4CAF50',
+                      color: '#fff',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    ログイン
+                  </button>
+                </form>
+              )}
+            </div>
           )}
         </div>
 
