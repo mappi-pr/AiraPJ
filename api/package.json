@@ -4,7 +4,7 @@
   "main": "dist/index.js",
   "type": "commonjs",
   "scripts": {
-    "dev": "ts-node-dev --respawn --transpile-only index.ts",
+    "dev": "tsx watch index.ts",
     "build": "tsc",
     "test": "npm run build && node --test tests/*.test.cjs",
     "test:db": "npm run build && node --test --test-concurrency=1 tests/db/*.test.cjs",
@@ -35,7 +35,7 @@
     "@types/react-dom": "^19.1.6",
     "sequelize-cli": "^6.6.3",
     "ts-node": "^10.9.2",
-    "ts-node-dev": "^2.0.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.0.0"
   },
   "overrides": {
