@@ -1,5 +1,12 @@
 import { Hono } from 'hono';
-import { verifyGoogleToken, getUserRole, type Env, type AuthenticatedUser } from './auth';
+import {
+  verifyGoogleToken,
+  verifySimpleAuthPassword,
+  simpleAuthAdminUser,
+  getUserRole,
+  type Env,
+  type AuthenticatedUser,
+} from './auth';
 import backgrounds from './routes/backgrounds';
 import backgroundUpload from './routes/background-upload';
 import { PART_CONFIGS, createPartCrudApp, createPartUploadApp } from './routes/parts';
@@ -19,6 +26,21 @@ app.post('/api/auth/verify', async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { token?: string };
     const token = body.token;
     if (!token) return c.json({ error: 'Token is required' }, 400);
+
+    // 簡易認証モード（auth.ts のセクション参照）: SIMPLE_AUTH_MODE="true" のときだけ、
+    // 管理者パスワードを system_admin として扱う。無効時は従来どおり Google 検証のみ。
+    if (await verifySimpleAuthPassword(c.env, token)) {
+      const user = simpleAuthAdminUser();
+      return c.json({
+        email: user.email,
+        name: user.name,
+        picture: undefined,
+        role: user.role,
+        isSystemAdmin: true,
+        isGameMaster: false,
+        isAdmin: true,
+      });
+    }
 
     const payload = await verifyGoogleToken(c.env, token);
     if (!payload || !payload.email) return c.json({ error: 'Invalid token' }, 401);

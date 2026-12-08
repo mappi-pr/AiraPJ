@@ -18,3 +18,8 @@ GOOGLE_CLIENT_ID = "spike-test-client-id"
 # わざと大文字混じりにして、大小文字を区別しない照合（現行仕様）を検証する
 SYSTEM_ADMIN_EMAILS = "Admin@Example.com"
 ADMIN_ENABLED = "true"
+# 簡易認証モード（簡易管理者アクセス、workers/src/auth.ts 参照）。既定は無効。
+# 有効化する場合だけ "true" にし、管理者パスワードは
+# `wrangler secret put SIMPLE_AUTH_ADMIN_PASSWORD` で登録すること（ここやコードに直書きしない）。
+# 一般開放向けではない。一般開放時は必ず無効に戻すこと（AGENTS.md 参照）。
+SIMPLE_AUTH_MODE = "false"

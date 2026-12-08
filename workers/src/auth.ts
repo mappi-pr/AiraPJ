@@ -12,6 +12,10 @@ export interface Env {
   GOOGLE_JWKS_URL?: string;
   SYSTEM_ADMIN_EMAILS?: string;
   ADMIN_ENABLED?: string;
+  // 簡易認証モード（下記セクション参照）。パスワードは wrangler secret で登録し、
+  // wrangler.toml の [vars] やコードには書かない。
+  SIMPLE_AUTH_MODE?: string;
+  SIMPLE_AUTH_ADMIN_PASSWORD?: string;
 }
 
 export interface GooglePayload {
@@ -93,4 +97,51 @@ export async function getUserRole(
   if (isSystemAdmin(env, email)) return 'system_admin';
   if (await isGameMaster(env, email)) return 'game_master';
   return 'user';
+}
+
+// ---- 簡易認証モード（簡易管理者アクセス） ----
+// Google 認証の設定（OAuth クライアント作成など）がライトユーザーには重いため、
+// SIMPLE_AUTH_MODE="true" のときだけ、Bearer トークンとして管理者パスワード
+// （SIMPLE_AUTH_ADMIN_PASSWORD、wrangler secret で登録）を提示すれば
+// system_admin として扱う簡易経路を用意する。
+//
+// 【前提・注意】簡易認証モードは「本番で一般開放するときに機能制御をクローズする前提」
+// のモードであり、一般開放向けではない。一般開放時は SIMPLE_AUTH_MODE を無効化し
+// （未設定または "false"）、管理系機能は Google 認証でのみ開くこと。
+// SIMPLE_AUTH_MODE が "true" でない限りこの経路は一切働かず、従来どおり Google 認証が必須。
+export const SIMPLE_AUTH_ADMIN_EMAIL = 'simple-admin@localhost';
+
+export function isSimpleAuthModeEnabled(env: Env): boolean {
+  return env.SIMPLE_AUTH_MODE === 'true';
+}
+
+// 文字列同士を SHA-256 ダイジェスト経由で定数時間比較する（タイミング攻撃対策）
+async function timingSafeEqualString(a: string, b: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [digestA, digestB] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(a)),
+    crypto.subtle.digest('SHA-256', encoder.encode(b)),
+  ]);
+  const viewA = new Uint8Array(digestA);
+  const viewB = new Uint8Array(digestB);
+  let diff = 0;
+  for (let i = 0; i < viewA.length; i++) {
+    diff |= viewA[i] ^ viewB[i];
+  }
+  return diff === 0;
+}
+
+// 簡易認証モード有効かつパスワードが一致したら true。
+// パスワード未登録（secret 未設定）の場合は簡易認証モードでも常に false（フェイルクローズ）。
+export async function verifySimpleAuthPassword(env: Env, token: string): Promise<boolean> {
+  if (!isSimpleAuthModeEnabled(env)) return false;
+  const password = env.SIMPLE_AUTH_ADMIN_PASSWORD;
+  if (!password || !token) return false;
+  return timingSafeEqualString(token, password);
+}
+
+// 簡易認証モードで認証された管理者のユーザー表現（requireAdmin / requireSystemAdmin を
+// 従来どおり通過させるため role は system_admin とする）
+export function simpleAuthAdminUser(): AuthenticatedUser {
+  return { email: SIMPLE_AUTH_ADMIN_EMAIL, name: 'Simple Auth Admin', role: 'system_admin' };
 }

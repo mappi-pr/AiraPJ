@@ -12,8 +12,11 @@ const KID = 'spike-test-key-1';
 const JWKS_PORT = 8791;
 const DEV_PORT = 8787;
 const DEV_PORT_NOADMIN = 8788;
+const DEV_PORT_LIGHT = 8789;
 const BASE = `http://127.0.0.1:${DEV_PORT}`;
 const BASE_NOADMIN = `http://127.0.0.1:${DEV_PORT_NOADMIN}`;
+const BASE_SIMPLE = `http://127.0.0.1:${DEV_PORT_LIGHT}`;
+const SIMPLE_PASSWORD = 'e2e-light-password';
 
 // ---- テスト鍵と JWKS ----
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -104,6 +107,10 @@ async function waitReady(base, tries = 60) {
 
 const dev = startDev(DEV_PORT);
 const devNoAdmin = startDev(DEV_PORT_NOADMIN, ['--var', 'ADMIN_ENABLED:false']);
+const devLight = startDev(DEV_PORT_LIGHT, [
+  '--var', 'SIMPLE_AUTH_MODE:true',
+  '--var', `SIMPLE_AUTH_ADMIN_PASSWORD:${SIMPLE_PASSWORD}`,
+]);
 
 // ---- アサーション ----
 let passed = 0;
@@ -137,6 +144,7 @@ async function req(base, method, path, { token, body } = {}) {
 try {
   await waitReady(BASE);
   await waitReady(BASE_NOADMIN);
+  await waitReady(BASE_SIMPLE);
   console.log('== wrangler dev ready ==');
 
   const userToken = signToken({ email: 'user@example.com' });
@@ -653,9 +661,34 @@ try {
   check('favorite: DELETE -> success', favDel.json?.success, true);
   check('favorite: deleted row is gone', (await req(BASE, 'GET', '/api/favorite?userId=fav-user')).json?.some((f) => f.id === fav1.json?.id), false);
   check('favorite: DELETE nonexistent -> success', (await req(BASE, 'DELETE', '/api/favorite/999999?userId=fav-user')).json?.success, true);
+
+  // ---- 簡易認証モード（SIMPLE_AUTH_MODE=true のインスタンスでのみ簡易経路が開く） ----
+  // /api/auth/verify: パスワードで system_admin になる。不一致は従来どおり 401
+  const vLight = await req(BASE_SIMPLE, 'POST', '/api/auth/verify', { body: { token: SIMPLE_PASSWORD } });
+  check('simple: verify with password -> 200', vLight.status, 200);
+  check('simple: verify with password role', vLight.json?.role, 'system_admin');
+  check('simple: verify with password isAdmin', vLight.json?.isAdmin, true);
+  check('simple: verify with wrong password -> 401', (await req(BASE_SIMPLE, 'POST', '/api/auth/verify', { body: { token: 'wrong-password' } })).status, 401);
+
+  // 管理系エンドポイント: パスワードが Bearer で requireAdmin / requireSystemAdmin を通過する
+  check('simple: gm list with password -> 200', (await req(BASE_SIMPLE, 'GET', '/api/game-masters', { token: SIMPLE_PASSWORD })).status, 200);
+  check('simple: gm list with wrong password -> 401', (await req(BASE_SIMPLE, 'GET', '/api/game-masters', { token: 'wrong-password' })).status, 401);
+  check('simple: background create with password -> 200', (await req(BASE_SIMPLE, 'POST', '/api/background', { token: SIMPLE_PASSWORD, body: { name: 'bg-simple', assetPath: '/uploads/background/simple.png' } })).status, 200);
+  check('simple: background create without token -> 401', (await req(BASE_SIMPLE, 'POST', '/api/background', { body: { name: 'x', assetPath: '/uploads/background/x.png' } })).status, 401);
+
+  // 簡易認証モードでも Google トークンの経路は従来どおり使える
+  check('simple: background create as game master (Google) -> 200', (await req(BASE_SIMPLE, 'POST', '/api/background', { token: gmToken, body: { name: 'bg-simple-gm', assetPath: '/uploads/background/light-gm.png' } })).status, 200);
+  check('simple: verify as user (Google) role', (await req(BASE_SIMPLE, 'POST', '/api/auth/verify', { body: { token: userToken } })).json?.role, 'user');
+
+  // 既定インスタンス（SIMPLE_AUTH_MODE 未設定）ではパスワードはただの不正トークンとして扱われ、
+  // 従来挙動が一切変わらないこと
+  check('light off: verify with light password -> 401', (await req(BASE, 'POST', '/api/auth/verify', { body: { token: SIMPLE_PASSWORD } })).status, 401);
+  check('light off: background create with light password -> 401', (await req(BASE, 'POST', '/api/background', { token: SIMPLE_PASSWORD, body: { name: 'x', assetPath: '/uploads/background/x.png' } })).status, 401);
+  check('light off: gm list with light password -> 401', (await req(BASE, 'GET', '/api/game-masters', { token: SIMPLE_PASSWORD })).status, 401);
 } finally {
   stopDev(dev);
   stopDev(devNoAdmin);
+  stopDev(devLight);
   jwksServer.close();
 }
 

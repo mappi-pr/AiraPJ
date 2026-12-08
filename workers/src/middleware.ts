@@ -1,5 +1,12 @@
 import type { Context, Next } from 'hono';
-import { verifyGoogleToken, getUserRole, type AuthenticatedUser, type Env } from './auth';
+import {
+  verifyGoogleToken,
+  verifySimpleAuthPassword,
+  simpleAuthAdminUser,
+  getUserRole,
+  type AuthenticatedUser,
+  type Env,
+} from './auth';
 
 // 現行 requireAdminEnabled 相当: ADMIN_ENABLED が 'false' / '0' のときだけ 404
 export async function requireAdminEnabled(c: Context<{ Bindings: Env }>, next: Next) {
@@ -17,6 +24,14 @@ export async function authenticate(c: Context<{ Bindings: Env; Variables: { user
     return c.json({ error: 'Unauthorized: No token provided' }, 401);
   }
   const token = authHeader.substring(7);
+  // 簡易認証モード（auth.ts のセクション参照）: SIMPLE_AUTH_MODE="true" のときだけ、
+  // 管理者パスワードが Bearer トークンとして来たら system_admin として通す。
+  // 無効時はこの分岐に入らず、従来どおり Google トークン検証のみ。
+  if (await verifySimpleAuthPassword(c.env, token)) {
+    c.set('user', simpleAuthAdminUser());
+    await next();
+    return;
+  }
   const payload = await verifyGoogleToken(c.env, token);
   if (!payload || !payload.email) {
     return c.json({ error: 'Unauthorized: Invalid token' }, 401);
