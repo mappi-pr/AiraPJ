@@ -46,13 +46,15 @@
     "diff": "^8.0.3",
     "uuid": "11.1.1",
     "js-beautify": {
-      "glob": "^14.0.2",
+      "glob": "^15.0.14",
       "editorconfig": {
         "minimatch": "^11.0.1"
       }
     },
-    "rimraf@^5.0.0": {
-      "glob": "^14.0.2"
+    "gaxios": {
+      "rimraf": {
+        "glob": "^15.0.14"
+      }
     }
   }
 }

@@ -71,7 +71,7 @@ export const ossLicenses = [
   },
   {
     "name": "axios",
-    "version": "1.20.0",
+    "version": "1.23.0",
     "scope": "frontend",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/axios"
@@ -106,7 +106,7 @@ export const ossLicenses = [
   },
   {
     "name": "react-router-dom",
-    "version": "7.18.4",
+    "version": "7.18.8",
     "scope": "frontend",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/react-router-dom"
